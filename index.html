@@ -1,0 +1,51 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tasklist</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#20243a;font:16px system-ui,sans-serif}main{max-width:780px;margin:8vh auto;padding:24px}header{margin-bottom:28px}.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;color:#6555bb}h1{font-size:clamp(38px,7vw,60px);letter-spacing:-.06em;margin:8px 0}p{color:#62677d;margin:6px 0}section{background:white;border:1px solid #e0e2eb;border-radius:20px;padding:24px;box-shadow:0 8px 24px #22244108}.stats{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.track{height:8px;border-radius:20px;background:#ececf5;overflow:hidden;margin-bottom:28px}#bar{height:100%;background:#6555bb;transition:width .2s}form{display:flex;gap:10px}input[type=text]{flex:1;min-width:0;border:1px solid #cdd0df;border-radius:10px;padding:13px;font:inherit}button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 15px;background:#eceaf8;color:#45358e}button.primary{background:#5946b2;color:white;font-weight:650}button:focus-visible,input:focus-visible{outline:3px solid #8c7be5;outline-offset:2px}.filters{display:flex;gap:6px;margin:24px 0 12px;flex-wrap:wrap}.filters button{background:transparent;color:#62677d;font-size:14px}.filters button[aria-pressed=true]{background:#eceaf8;color:#45358e;font-weight:650}ul{padding:0;list-style:none;margin:0}li{display:flex;align-items:center;gap:12px;padding:15px 0;border-top:1px solid #ececf2}li span{flex:1;overflow-wrap:anywhere}li.done span{text-decoration:line-through;color:#73788a}input[type=checkbox]{width:20px;height:20px;accent-color:#5946b2;flex:none}.delete{font-size:14px;background:transparent;color:#8c4051}.empty{padding:24px 0;color:#62677d}footer{margin-top:20px;display:flex;justify-content:flex-end}#clear{font-size:13px;background:transparent;color:#62677d}button:disabled{opacity:.45;cursor:default}@media(max-width:480px){main{padding:14px;margin:3vh auto}section{padding:16px}form{flex-wrap:wrap}form input{flex-basis:100%}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">ORGANIZADOR PERSONAL</div><h1>Tasklist</h1><p>Organiza tus tareas y sigue tu progreso.</p></header>
+<section aria-label="Lista de tareas">
+<div class="stats"><strong>Tu progreso</strong><span id="count" aria-live="polite"></span></div>
+<div class="track" role="progressbar" aria-label="Tareas completadas" aria-valuemin="0" aria-valuemax="100" id="progress"><div id="bar"></div></div>
+<form id="form"><input id="task" type="text" maxlength="250" placeholder="Escribe una nueva tarea" aria-label="Nueva tarea" required><button class="primary">Añadir</button></form>
+<div class="filters" aria-label="Filtrar tareas"><button data-filter="all" aria-pressed="true">Todas</button><button data-filter="pending" aria-pressed="false">Pendientes</button><button data-filter="done" aria-pressed="false">Completadas</button></div>
+<ul id="list"></ul><p class="empty" id="empty">No hay tareas todavía.</p>
+<footer><button id="clear" type="button">Eliminar completadas</button></footer>
+</section></main>
+<script>
+const key='tasklist.v1';
+let tasks=[],filter='all';
+try{const saved=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(saved))tasks=saved.filter(t=>t&&typeof t.text==='string'&&typeof t.done==='boolean')}catch{}
+const list=document.querySelector('#list'), input=document.querySelector('#task');
+function save(){try{localStorage.setItem(key,JSON.stringify(tasks))}catch{}}
+function render(){
+ const done=tasks.filter(t=>t.done).length, percent=tasks.length?Math.round(done/tasks.length*100):0;
+ document.querySelector('#count').textContent=done+' de '+tasks.length+' completadas';
+ document.querySelector('#bar').style.width=percent+'%';
+ document.querySelector('#progress').setAttribute('aria-valuenow',percent);
+ list.replaceChildren();
+ tasks.forEach((t,i)=>{
+  if(filter==='pending'&&t.done||filter==='done'&&!t.done)return;
+  const row=document.createElement('li');row.className=t.done?'done':'';
+  const check=document.createElement('input');check.type='checkbox';check.checked=t.done;check.setAttribute('aria-label','Completar '+t.text);
+  check.onchange=()=>{t.done=check.checked;save();render()};
+  const label=document.createElement('span');label.textContent=t.text;
+  const del=document.createElement('button');del.type='button';del.className='delete';del.textContent='Eliminar';del.setAttribute('aria-label','Eliminar '+t.text);
+  del.onclick=()=>{tasks.splice(i,1);save();render()};
+  row.append(check,label,del);list.append(row);
+ });
+ document.querySelector('#empty').hidden=list.children.length>0;
+ document.querySelector('#empty').textContent=tasks.length?'No hay tareas en este filtro.':'No hay tareas todavía.';
+ document.querySelector('#clear').disabled=!done;
+ document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
+}
+document.querySelector('#form').onsubmit=e=>{e.preventDefault();const value=input.value.trim();if(!value)return;tasks.push({text:value,done:false});input.value='';filter='all';save();render();input.focus()};
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;render()});
+document.querySelector('#clear').onclick=()=>{tasks=tasks.filter(t=>!t.done);save();render()};
+render();
+</script></body></html>
